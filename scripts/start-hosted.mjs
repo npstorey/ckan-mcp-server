@@ -43,15 +43,24 @@
  * unreadable, malformed or holding no host, the server is not loaded: one
  * ALLOWLIST_PREFIX line says so and the process exits 1.
  *
+ * THE LIMITS FOR EACH CALLER. With CALLER_LIMITS=on, this file loads
+ * scripts/limits-front.mjs before the server, which puts the limits HOSTED.md states
+ * in front of it (PIN.md, "The limits for each caller"). Otherwise that file is not
+ * loaded and the server listens as it does on its own. With the limits on, a server
+ * that did not listen through them is not left running: one `Server error:` line says
+ * so and the process exits 1.
+ *
  * The log filter comes out by a pin move once the upstream ships its own switch
  * for these lines (PIN.md); the allowlist stays. This file imports only `node:`
- * modules, scripts/allowed-domains.mjs and the built server.
+ * modules, scripts/allowed-domains.mjs, scripts/caller-limits.mjs, the built server
+ * and, with the limits on, scripts/limits-front.mjs.
  */
 
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ALLOWED_DOMAINS_NAME, ALLOWED_DOMAINS_PATH, parseAllowedDomains } from './allowed-domains.mjs';
+import { limitSettings } from './caller-limits.mjs';
 
 /** The prefix of this file's one allowlist line (see applyAllowedDomains). */
 export const ALLOWLIST_PREFIX = '[start-hosted] allowlist: ';
@@ -191,16 +200,24 @@ function isEntryPoint() {
 }
 
 // Started as `node scripts/start-hosted.mjs`: the filter and the fatal handler
-// first, then the allowlist from its file, then the built server. The allowlist
-// line goes through the filter, which passes it by its prefix. src/index.ts has
-// no main-module guard, so the import starts it. Imported (the test does), this
-// file starts nothing and changes nothing.
+// first, then the allowlist from its file, then the limits when they are on, then
+// the built server. The allowlist line goes through the filter, which passes it by
+// its prefix. src/index.ts has no main-module guard, so the import starts it, and
+// it has called `listen` by the time the import is done. Imported (the test does),
+// this file starts nothing and changes nothing.
 if (isEntryPoint()) {
   installHostedHandlers();
   const allowlist = applyAllowedDomains();
   process.stderr.write(allowlist.line);
   if (allowlist.ok) {
+    const limits = limitSettings().enabled ? (await import('./limits-front.mjs')).installCallerLimits() : null;
     await import('../dist/index.js');
+    if (limits && !limits.inFront()) {
+      process.stderr.write(
+        'Server error: the limits for each caller are on, but the server did not listen through them; refusing to start\n'
+      );
+      process.exit(1);
+    }
   } else {
     process.exitCode = 1;
   }
