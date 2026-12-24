@@ -14,6 +14,7 @@ The server sends each tool call, and each read of a `ckan://` resource, to the C
 
 - **Some calls also go elsewhere.** When a dataset's download links point to other portals on the list below, `ckan_list_resources` can ask those portals whether they hold the files as tables, for at most 10 files in one call. `ckan_find_portals` reads the portal list at `datashades.info`. The two quality tools ask the portal `dati.gov.it` for the dataset, then ask `data.europa.eu` for its quality record. `sparql_query` sends your query to the SPARQL endpoint you name.
 - **It paces itself.** The server sends one portal at most 10 CKAN requests in a burst, then 5 a second, for all callers together. A CKAN request that would wait more than 5 seconds for its turn fails with a message that says so.
+- **How it names itself.** Its CKAN requests carry the `User-Agent` of a Chrome browser, because some portals refuse other clients. If a portal answers with the challenge page of the Anubis bot check, and without an HTTP error, the server asks once more as `CKAN-MCP-Server/1.0`.
 
 ## Which hosts it can reach
 
