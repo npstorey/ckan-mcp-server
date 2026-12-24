@@ -15,7 +15,13 @@ deploys from. It holds one upstream release, with the runtime entries of its loc
   [The smoke](#the-smoke));
 - `scripts/pinned-identity.json`, `scripts/mcp-tool-schema-sha256.mjs`, `scripts/pinned-identity.test.mjs` and
   `.github/workflows/pinned-identity.yml`, the check that the built server still reports the pinned values (see
-  [The pinned-values guard](#the-pinned-values-guard)).
+  [The pinned-values guard](#the-pinned-values-guard));
+- `HOSTED.md`, the operator's statement for the hosted copy: who runs it, what it does with a request, which hosts it
+  reaches, what it logs and keeps, its limits, and fair use. The upstream's `PRIVACY.md` covers the upstream's software
+  and its own public service, and is unchanged;
+- `scripts/caller-limits.mjs`, `scripts/limits-front.mjs` and their tests `scripts/caller-limits.test.mjs` and
+  `scripts/hosted-limits.test.mjs`, the limits for each caller (see
+  [The limits for each caller](#the-limits-for-each-caller)).
 
 The six workflow files the upstream ships are removed (see [Workflows](#workflows)). One upstream file is edited:
 `package-lock.json`, whose runtime entries are refreshed; `package.json` is unchanged. No other upstream file is
@@ -57,7 +63,8 @@ form pre-fills `npm install && npm run build`; the first deploy ran that, and th
 **Start.** `node scripts/start-hosted.mjs`, set in the dashboard on 2026-11-12 (it read `npm start` when the service
 was created). It sets the CKAN allowlist from its file, then loads the server (see [The allowlist](#the-allowlist)).
 
-**Variables** (none secret):
+**Variables** (none of these is secret; the limits' variables, one of them secret and none of them set yet, are under
+[The limits for each caller](#the-limits-for-each-caller)):
 
 | Variable | Value | Why |
 |---|---|---|
@@ -143,6 +150,43 @@ and the file's sha256; with `--check` it writes nothing and exits 1 if the file 
 section's commit, blob, counts and sha256. Its check (`.github/workflows/pinned-identity.yml`) runs the generator's,
 the start file's and the smoke's tests, so a file that does not parse, lists the smoke's refused host or drops a
 sampled portal fails before the merge.
+
+## The limits for each caller
+
+**What they are.** `HOSTED.md` states them: 60 MCP requests a minute, 30 of them `tools/call`, 1,500 a day and 4 in
+flight, for each network address (an IPv6 address by its /64). Past one, the answer is HTTP `429`, `Retry-After` and a
+JSON-RPC error (`-32000`) that states the limit and links `HOSTED.md`. The rules, the numbers and the variable names are
+those of `npstorey/socrata-mcp-server` (`src/utils/caller-limits.ts` at
+`5992e01fb25e684abbbfc42a3455a21e75933869`).
+
+**Off by default.** Without `CALLER_LIMITS=on`, `scripts/start-hosted.mjs` does not load `scripts/limits-front.mjs`,
+and the server listens as it does on its own. As of 2026-12-24 none of these variables is set on the service:
+
+| Variable | Value | Why |
+|---|---|---|
+| `CALLER_LIMITS` | `on` switches the limits on; anything else, or unset, is off | Set last, once the website sends the key: before that its own requests would be limited. Unsetting it is the rollback for the limits alone. |
+| `CLIENT_ADDRESS_HEADER` | `cf-connecting-ip` | The header the host's edge sets with the caller's address. Unset, the address is the socket's, which on the host is a proxy's, so all callers would share one count. Set in the same step as `CALLER_LIMITS`. |
+| `TRUSTED_CLIENT_KEY` | secret; in the dashboard only | A request with this value in `x-trusted-client-key` is outside the limits. Unset, none is. The website's deployment holds the same value. |
+| `CALLER_LIMIT_PER_MINUTE`, `CALLER_LIMIT_TOOL_CALLS_PER_MINUTE`, `CALLER_LIMIT_PER_DAY`, `CALLER_LIMIT_IN_FLIGHT` | unset | Each replaces one number. A number changed here changes `HOSTED.md` too. |
+
+They are read at the start, so a change applies at the next restart.
+
+**Where they sit.** The server calls `app.listen(port, host)` on its Express app (`src/transport/http.ts:59`). With the
+limits on, `scripts/limits-front.mjs` replaces `listen` on the prototype Express gives every app
+(`express.application`) before the server is loaded, so the port goes to a small app of this fork's that applies the
+limits at `/mcp` and hands each admitted request to the server's app. It reads the body with the parser the server uses
+(`express.json()`, `src/transport/http.ts:38`) and counts the object the server then runs, since that parser does not
+read a request twice. No file under `src/` is edited.
+
+**If a later release listens another way,** the limits would not be in front of it. With `CALLER_LIMITS=on` the start
+command then writes one `Server error:` line and exits 1, and `scripts/hosted-limits.test.mjs`, which drives the built
+server through the start command, fails on the pin-move pull request.
+
+**In the log.** Nothing: a refused request writes no line, and no address or key is written. The log filter is
+unchanged.
+
+**When they go on,** the "Status" paragraph under "Limits for each caller" in `HOSTED.md` and the "Off by default"
+paragraph here change.
 
 ## Outbound hosts
 
@@ -436,8 +480,9 @@ A site that calls this deployment may pin what the server reports. Four files ho
   cursor), and compares the answers with the file. Without `dist/index.js` it fails, naming the missing build; it never
   skips, so a run that lost its build step cannot pass on the pure layer alone.
 - `.github/workflows/pinned-identity.yml`: its triggers are a pull request to `pin` and manual dispatch. On Node 22 it
-  runs `npm ci`, `npm run build`, then `node --test` over `scripts/pinned-identity.test.mjs` and the three tests that
-  need no build, `scripts/start-hosted.test.mjs`, `scripts/generate-allowed-domains.test.mjs` and
+  runs `npm ci`, `npm run build`, then `node --test` over `scripts/pinned-identity.test.mjs`,
+  `scripts/hosted-limits.test.mjs` (which needs the build too) and the four tests that need no build,
+  `scripts/caller-limits.test.mjs`, `scripts/start-hosted.test.mjs`, `scripts/generate-allowed-domains.test.mjs` and
   `scripts/smoke-deployed-endpoint.test.mjs`. It reads no secret: `permissions: contents: read`, first-party actions
   only.
 

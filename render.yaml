@@ -11,8 +11,10 @@
 #
 # Render-issued hostname: ckan-mcp-server.onrender.com. Custom domain below.
 #
-# Every variable here is non-secret, so values are written out. The service has
-# no secret. What the pin is, and why each value is what it is: PIN.md.
+# Every variable set here is non-secret, so values are written out. The one
+# secret the service can hold, TRUSTED_CLIENT_KEY, is listed by name only and its
+# value is never written here. What the pin is, and why each value is what it is:
+# PIN.md.
 #
 # Adapted from npstorey/socrata-mcp-server's render.yaml.
 
@@ -36,7 +38,9 @@ services:
     # Withholds the server's per-request log lines from the host's log stream
     # (PIN.md, "Logging"), and sets CKAN_ALLOWED_DOMAINS from
     # scripts/allowed-domains.txt before it loads the server (PIN.md, "The
-    # allowlist"). Set in the dashboard on 2026-11-12.
+    # allowlist"). With CALLER_LIMITS=on it also puts the limits for each caller
+    # in front of the server (PIN.md, "The limits for each caller"). Set in the
+    # dashboard on 2026-11-12.
     startCommand: node scripts/start-hosted.mjs
     # Health check path: left empty in the dashboard. The server has no GET
     # route but the OAuth discovery path, which answers 404. The scheduled
@@ -63,7 +67,30 @@ services:
       # defaults. A host not listed here is answered 403 "Invalid Host header".
       - key: CKAN_HTTP_ALLOWED_HOSTS
         value: ckan-mcp-server.onrender.com,ckan-mcp.civicaitools.org
-      # Not set in the dashboard: CKAN_HTTP_ALLOW_ALL, CKAN_PRIVATE_HOSTS
+      # The limits for each caller (HOSTED.md publishes the numbers). None of the
+      # three is set in the dashboard as of 2026-12-24, so the limits are off.
+      #
+      # Unset -> off. `on` is set together with CLIENT_ADDRESS_HEADER, in one
+      # dashboard step, and only once the website sends TRUSTED_CLIENT_KEY.
+      # Switching it off is the quick rollback for the limits alone.
+      - key: CALLER_LIMITS
+        sync: false
+      # The header the edge sets with the caller's address: `cf-connecting-ip`, as
+      # on the hosted Socrata server, whose render.yaml records that the host's
+      # edge sets it and refuses a client-supplied copy. Unset -> the socket
+      # address, which on the host is the proxy's, so every caller would share one
+      # count.
+      - key: CLIENT_ADDRESS_HEADER
+        sync: false
+      # A secret shared with the website's deployment, which sends it as
+      # X-Trusted-Client-Key; its requests are outside the limits. Unset -> no
+      # request is. Never in the repository.
+      - key: TRUSTED_CLIENT_KEY
+        sync: false
+      # Not set in the dashboard: CALLER_LIMIT_PER_MINUTE,
+      # CALLER_LIMIT_TOOL_CALLS_PER_MINUTE, CALLER_LIMIT_PER_DAY and
+      # CALLER_LIMIT_IN_FLIGHT, which replace one number each;
+      # CKAN_HTTP_ALLOW_ALL, CKAN_PRIVATE_HOSTS
       # (new in 0.4.139; it stays unset here), PORT.
       #
       # CKAN_ALLOWED_DOMAINS, the CKAN allowlist, is set by the start command
