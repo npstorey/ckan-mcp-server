@@ -16,7 +16,9 @@ name: Pinned identity
 # allowlist file scripts/allowed-domains.txt at start, and the smoke's pre-flight
 # reads it only after a deploy, so a pull request that regenerates the file is
 # held here, before the merge, to the parser, the generator and the smoke's
-# pre-flight (PIN.md, "The allowlist"). None of them needs the network.
+# pre-flight (PIN.md, "The allowlist"). None of them needs the network. The limits
+# for each caller are driven through the start command and the built server, on a
+# port of 127.0.0.1 (PIN.md, "The limits for each caller").
 
 on:
   pull_request:
@@ -49,11 +51,14 @@ jobs:
       - name: Build
         run: npm run build
 
-      # The live layer starts dist/index.js; without the build it fails, never skips.
+      # The guard's live layer and hosted-limits.test.mjs start dist/index.js; without
+      # the build they fail, never skip.
       - name: Pinned-values guard and the fork's script tests
         run: >-
           node --test
           scripts/pinned-identity.test.mjs
           scripts/start-hosted.test.mjs
+          scripts/caller-limits.test.mjs
+          scripts/hosted-limits.test.mjs
           scripts/generate-allowed-domains.test.mjs
           scripts/smoke-deployed-endpoint.test.mjs

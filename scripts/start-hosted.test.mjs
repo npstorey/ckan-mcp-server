@@ -206,7 +206,7 @@ for (const [kind, body] of [
 // stand-in dist/index.js that records the variable it was loaded with. No build,
 // no port, no network.
 const ALLOWLIST_PREFIX = '[start-hosted] allowlist: ';
-const SCRIPT_FILES = ['start-hosted.mjs', 'allowed-domains.mjs'];
+const SCRIPT_FILES = ['start-hosted.mjs', 'allowed-domains.mjs', 'caller-limits.mjs'];
 const LIST_HOSTS = ['a.example', 'b.example', 'data.boston.gov'];
 const LIST_TEXT = `# a comment line\n${LIST_HOSTS.join('\n')}\n`;
 
