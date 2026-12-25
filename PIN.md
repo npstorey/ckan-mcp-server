@@ -63,7 +63,7 @@ form pre-fills `npm install && npm run build`; the first deploy ran that, and th
 **Start.** `node scripts/start-hosted.mjs`, set in the dashboard on 2026-11-12 (it read `npm start` when the service
 was created). It sets the CKAN allowlist from its file, then loads the server (see [The allowlist](#the-allowlist)).
 
-**Variables** (none of these is secret; the limits' variables, one of them secret and none of them set yet, are under
+**Variables** (none of these is secret; the limits' variables, one of them secret, are under
 [The limits for each caller](#the-limits-for-each-caller)):
 
 | Variable | Value | Why |
@@ -159,8 +159,9 @@ JSON-RPC error (`-32000`) that states the limit and links `HOSTED.md`. The rules
 those of `npstorey/socrata-mcp-server` (`src/utils/caller-limits.ts` at
 `5992e01fb25e684abbbfc42a3455a21e75933869`).
 
-**Off by default.** Without `CALLER_LIMITS=on`, `scripts/start-hosted.mjs` does not load `scripts/limits-front.mjs`,
-and the server listens as it does on its own. As of 2026-12-24 none of these variables is set on the service:
+**On since 2026-12-25 (UTC); off by default in the code.** Without `CALLER_LIMITS=on`, `scripts/start-hosted.mjs` does
+not load `scripts/limits-front.mjs`, and the server listens as it does on its own. On the service, the first three
+variables are set as listed and the last four are unset:
 
 | Variable | Value | Why |
 |---|---|---|
@@ -185,7 +186,7 @@ server through the start command, fails on the pin-move pull request.
 **In the log.** Nothing: a refused request writes no line, and no address or key is written. The log filter is
 unchanged.
 
-**When they go on,** the "Status" paragraph under "Limits for each caller" in `HOSTED.md` and the "Off by default"
+**If they are switched off,** the "Status" paragraph under "Limits for each caller" in `HOSTED.md` and the "On since"
 paragraph here change.
 
 ## Outbound hosts
