@@ -65,7 +65,7 @@ Nothing is written to disk, and a restart clears all of it.
 
 ## Limits for each caller
 
-**Status on 2026-12-24: not switched on.** The limits below are built into this copy, and no request is refused under them yet. They are to be switched on after the project's own demo site sends the key described below.
+**Status: switched on since 2026-12-25 (UTC).** The limits below apply to every request to `/mcp` that does not carry the key described below.
 
 A caller is a network address, as the host's network edge reports it. An IPv6 address counts by its /64.
 

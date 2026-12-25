@@ -67,8 +67,8 @@ services:
       # defaults. A host not listed here is answered 403 "Invalid Host header".
       - key: CKAN_HTTP_ALLOWED_HOSTS
         value: ckan-mcp-server.onrender.com,ckan-mcp.civicaitools.org
-      # The limits for each caller (HOSTED.md publishes the numbers). None of the
-      # three is set in the dashboard as of 2026-12-24, so the limits are off.
+      # The limits for each caller (HOSTED.md publishes the numbers). All three are
+      # set in the dashboard since 2026-12-25 (UTC), so the limits are on.
       #
       # Unset -> off. `on` is set together with CLIENT_ADDRESS_HEADER, in one
       # dashboard step, and only once the website sends TRUSTED_CLIENT_KEY.
