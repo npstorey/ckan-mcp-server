@@ -35,7 +35,7 @@ edited, moved or deleted.
 | Commit | `66eb95779eb5f5568cf37705a0cace557ddeb7c6` |
 | Released | `2026-11-23T08:05:13Z` (the GitHub release's publication time) |
 | `serverInfo` | `ckan-mcp-server` `0.4.146` (`src/server.ts`) |
-| MCP SDK | `@modelcontextprotocol/sdk` 1.32.2 (this fork's `package-lock.json`; the release's names 1.27.1); protocol revisions `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`, `2024-10-07` (1.32.2's `dist/esm/types.js`; 1.27.1 lists the same five) |
+| MCP SDK | `@modelcontextprotocol/sdk` 1.32.3 (this fork's `package-lock.json`; the release's names 1.27.1); protocol revisions `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`, `2024-10-07` (1.32.3's `dist/esm/types.js`; 1.27.1 lists the same five) |
 | Tools | 20, in list order: `ckan_package_search`, `ckan_find_relevant_datasets`, `ckan_package_show`, `ckan_list_resources`, `ckan_organization_list`, `ckan_organization_show`, `ckan_organization_search`, `ckan_datastore_search`, `ckan_datastore_search_sql`, `ckan_status_show`, `ckan_tag_list`, `ckan_group_list`, `ckan_group_show`, `ckan_group_search`, `ckan_get_mqa_quality`, `ckan_get_mqa_quality_details`, `ckan_analyze_datasets`, `ckan_catalog_stats`, `sparql_query`, `ckan_find_portals` |
 | Transport | Streamable HTTP, stateless (`src/transport/http.ts`): a server per request, no session id |
 
@@ -237,8 +237,8 @@ unhandled rejection to the same place. The file registers one `uncaughtException
 `[start-hosted] fatal error withheld; exiting`, which holds nothing of the error, and exits with code 1, as Node's own
 handler would. So uncaught exceptions and unhandled rejections are withheld the same way. Neither the pinned source nor
 its runtime dependencies register such a handler of their own (read again 2026-11-12 for the entries the lock refresh
-moved or added, and 2026-11-23 for `src` at v0.4.146 and the two entries that moved again, `hono` 4.13.21 and
-`@hono/node-server` 2.1.11).
+moved or added, 2026-11-23 for `src` at v0.4.146 and the two entries that moved again, and 2026-12-31 for the nine
+entries that moved that day).
 
 **Its limits.** What the runtime prints without running JavaScript still bypasses the filter: an out-of-memory abort
 (measured: its heap report reached stderr with the filter and the handler in place) or a native crash (not measured).
@@ -273,31 +273,44 @@ second run was the last to change it and the third gave a byte-equal lock. The s
 none was removed, and each of the 217 development entries is byte-equal to the tag's, compared as JSON. Two entries
 resolve to newer patch releases than on 2026-11-12: `hono` 4.13.21 (was 4.13.18) and `@hono/node-server` 2.1.11 (was
 2.1.8). The lock merged from `pin` audits the same today (below), so they moved because newer releases inside the
-ranges exist, not because of a new advisory. The table's right column is this lock.
+ranges exist, not because of a new advisory.
 
-`package.json` is unchanged, byte for byte. 13 lockfile entries changed, all in the runtime tree: 12 moved and 1 was
-added. No entry was removed, and no development-only entry moved: each of the 217 development entries is byte-equal to
-the release's, compared as JSON.
+**Refreshed without a pin move.** On 2026-12-31, the same command with npm 11.19.1, over v0.4.146's `package.json` and
+`package-lock.json`, until the lock stopped moving: again the second run was the last to change it and the third gave
+a byte-equal lock. Against the lock of 2026-11-23, nine entries moved: `@modelcontextprotocol/sdk` (1.32.2 to 1.32.3)
+and the `qs` under it (6.17.1 to 6.17.2), `@hono/node-server` (2.1.11 to 2.2.0), `axios` (1.20.0 to 1.23.0),
+`cross-spawn` (7.0.6 to 7.1.2), `hono` (4.13.21 to 4.13.28), `ip-address` (10.7.6 to 10.7.8), `qs` (6.16.2 to 6.16.3)
+and `undici` (6.29.1 to 6.29.2). One entry was removed: `proxy-from-env` 2.1.0, a runtime entry that only `axios`
+asked for and `axios` 1.23.0 no longer does. The newest of the nine versions was published on 2026-12-24
+(`@hono/node-server` 2.2.0); each has the same publisher as the version it replaces, and none has an install script.
+The table's right column is this lock.
+
+`package.json` is unchanged, byte for byte. 16 lockfile entries differ from the release's, all in the runtime tree: 14
+moved, 1 was added and 1 was removed. No development-only entry moved: each of the 217 development entries is
+byte-equal to the release's, compared as JSON.
 
 | Entry (under `node_modules/`) | Release's lock | This fork's lock |
 |---|---|---|
-| `@modelcontextprotocol/sdk` | 1.27.1 | 1.32.2 |
+| `@modelcontextprotocol/sdk` | 1.27.1 | 1.32.3 |
 | `@modelcontextprotocol/sdk/node_modules/body-parser` | 2.3.0 | 2.4.0 |
-| `@modelcontextprotocol/sdk/node_modules/qs` | (absent) | 6.17.1 |
-| `@hono/node-server` | 1.19.17 | 2.1.11 |
+| `@modelcontextprotocol/sdk/node_modules/qs` | (absent) | 6.17.2 |
+| `@hono/node-server` | 1.19.17 | 2.2.0 |
+| `axios` | 1.20.0 | 1.23.0 |
 | `body-parser` | 1.20.6 | 1.20.9 |
+| `cross-spawn` | 7.0.6 | 7.1.2 |
 | `express` | 4.22.2 | 4.22.3 |
 | `fast-uri` | 3.1.7 | 3.1.9 |
 | `follow-redirects` | 1.16.0 | 1.16.3 |
-| `hono` | 4.13.7 | 4.13.21 |
-| `ip-address` | 10.7.0 | 10.7.6 |
+| `hono` | 4.13.7 | 4.13.28 |
+| `ip-address` | 10.7.0 | 10.7.8 |
 | `proxy-addr` | 2.0.7 | 2.0.8 |
-| `qs` | 6.15.3 | 6.16.2 |
-| `undici` | 6.28.0 | 6.29.1 |
+| `proxy-from-env` | 2.1.0 | (removed) |
+| `qs` | 6.15.3 | 6.16.3 |
+| `undici` | 6.28.0 | 6.29.2 |
 
-The three direct dependencies among them stay inside `package.json`'s ranges (`@modelcontextprotocol/sdk` `^1.27.1`,
-`express` `^4.19.2`, `undici` `^6.28.0`). `@hono/node-server` 2.1.11 declares `engines.node` `>=20`, above the
-upstream's `>=18.17.0`; the service runs Node 22.
+The four direct dependencies among them stay inside `package.json`'s ranges (`@modelcontextprotocol/sdk` `^1.27.1`,
+`axios` `^1.7.2`, `express` `^4.19.2`, `undici` `^6.28.0`). `@hono/node-server` 2.2.0 declares `engines.node`
+`>=22.12.0`, above the upstream's `>=18.17.0`; the service runs Node 22 (22.23.5 in the build log above).
 
 **What this file does not record.** The build and tests on the refreshed lock, and the DNS-rebinding guard on the
 refreshed SDK, are read before the merge by the rule under [Moving the pin](#moving-the-pin), and their results are
@@ -333,6 +346,9 @@ and the same totals over the whole tree.
 Development-only: `miniflare`, `sharp`, `source-map-js`, `vite` (high); `@vitest/coverage-v8`, `@vitest/mocker`,
 `vitest`, `wrangler` (moderate).
 
+Read again 2026-12-31T21:31Z over the same two files: 23 packages flagged, 3 critical, 10 high, 10 moderate. 13 are
+in the runtime tree: the 11 above at the same severities, with `cross-spawn` (critical) and `axios` (high).
+
 The service is an unauthenticated HTTP endpoint, so three advisories about HTTP requests are named here by id:
 `GHSA-46jr-4wx8-v453` and `GHSA-f897-62hf-6gxq` (the SDK: request size during validation, and request body size or
 JSON-RPC batch length), and `GHSA-27r3-jxmh-p828` (`body-parser`: trailing bytes after a compressed request body). This
@@ -344,6 +360,9 @@ Read 2026-11-12T22:20Z over the release's `package.json` and this fork's `packag
 2026-11-23T15:13Z over v0.4.146's `package.json` and the lock redone that day: the same result, and the whole tree
 again 10 packages, 6 high, 4 moderate. The lock merged from `pin` before the redo reads the same runtime result.
 
+Read again 2026-12-31T21:31Z. The lock of 2026-11-23 reads 4 runtime packages: `cross-spawn` (critical), `axios` and
+`zod` (high), `hono` (low). The lock refreshed that day reads the same runtime result as before:
+
 **1 runtime package flagged: `zod`, high, `GHSA-mrhx-c7xc-m3w5`; none critical.**
 
 `zod`'s fix is 4.6.6 or later, a major version outside `package.json`'s `^3.23.8`. Taking it means changing the
@@ -351,10 +370,13 @@ manifest and the source written against zod 3, which is the upstream's to do; th
 source.
 
 **The development tree is unchanged.** Its entries are byte-equal to the release's, so `npm ci` installs the same
-development packages as before, and the audit of the development tree is unchanged: it flags `miniflare`, `sharp`,
+development packages as before. On 2026-11-12 and 2026-11-23 the audit of the development tree flagged `miniflare`, `sharp`,
 `source-map-js`, `vite` (high) and `@vitest/coverage-v8`, `@vitest/mocker`, `vitest`, `wrangler` (moderate), plus
 `undici` at `node_modules/miniflare/node_modules/undici` (high, development-only), which the reading at the release's
 lockfile counted under the runtime `undici` row. The whole tree: 10 packages flagged, 6 high, 4 moderate.
+
+On 2026-12-31, over the same development entries, it flags those nine, `vite` now critical, and two more: `ws` (high)
+and `semver` (moderate). The whole tree: 12 packages flagged, 1 critical, 6 high, 5 moderate.
 
 ## Upstream advisories
 
