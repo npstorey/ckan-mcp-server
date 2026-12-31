@@ -17,6 +17,10 @@
  * request carrying TRUSTED_CLIENT_KEY in the `x-trusted-client-key` header is outside the
  * limits; with no key configured, none is.
  *
+ * One rule is this server's own: the arrays of one request hold at most MAX_ARRAY_ITEMS
+ * items in total (holdsTooManyItems). It is no count of a caller's, and a request with the
+ * key is held to it too.
+ *
  * Windows are fixed: a caller's minute starts at its first request in that minute, and its
  * day at its first request that day. A refused request is not counted. Counts are held in
  * memory only; an address is never written to the log.
@@ -104,6 +108,29 @@ export function workOf(method, body) {
     toolCalls: messages.filter((message) => message?.method === 'tools/call').length,
     countInFlight: method === 'POST' || method === 'DELETE',
   };
+}
+
+/** The most items the arrays of one request may hold in total. HOSTED.md publishes it. */
+export const MAX_ARRAY_ITEMS = 1000;
+
+/**
+ * True when the arrays anywhere in a parsed body hold more than `max` items in total, a
+ * batch's messages among them. It stops once past `max`, and it keeps its own list of what
+ * is left to read, so the depth of a body does not matter.
+ */
+export function holdsTooManyItems(body, max = MAX_ARRAY_ITEMS) {
+  let items = 0;
+  const left = [body];
+  while (left.length > 0) {
+    const value = left.pop();
+    if (value === null || typeof value !== 'object') continue;
+    if (Array.isArray(value)) {
+      items += value.length;
+      if (items > max) return true;
+    }
+    for (const inner of Object.values(value)) left.push(inner);
+  }
+  return false;
 }
 
 const MINUTE = 60_000;

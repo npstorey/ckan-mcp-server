@@ -382,6 +382,34 @@ describe('the limits for each caller, over HTTP', { concurrency: 4 }, () => {
     }
   });
 
+  test('a request whose arrays hold more than 1,000 items is refused with 400, with the key too, and counts', async () => {
+    const LONG = (items, id = nextId++) =>
+      message('tools/call', { name: 'ckan_package_search', arguments: { server_url: 'https://not-listed.example', facet_field: Array(items).fill('a') } }, id);
+    const assertTooLong = (reply, id) => {
+      assert.equal(reply.status, 400, reply.text.slice(0, 200));
+      const { message: words, ...error } = reply.json().error;
+      assert.deepEqual({ ...reply.json(), error }, { jsonrpc: '2.0', id, error: { code: -32602, data: { limit: 'array_items', max: 1000 } } });
+      assert.match(words, /at most 1,000 array items in one request/);
+      assert.ok(words.includes(STATEMENT), words);
+    };
+    await withServer({ CALLER_LIMITS: 'on', CALLER_LIMIT_PER_MINUTE: '5', CALLER_LIMIT_IN_FLIGHT: '1', TRUSTED_CLIENT_KEY: PLACEHOLDER }, async ({ port }) => {
+      const c = caller(port, '198.51.100.19');
+      const most = await c.post(LONG(1000));
+      assert.equal(most.status, 200);
+      assert.match(most.text, /CKAN_ALLOWED_DOMAINS/); // The server's own answer: the call reached it.
+      // One in-flight place: each refusal gives it back.
+      assertTooLong(await c.post(LONG(1001, 88)), 88);
+      assertTooLong(await c.post(gzipSync(JSON.stringify(LONG(1001, 89))), { 'content-encoding': 'gzip' }), 89);
+      // Two messages and 500 items in each.
+      assertTooLong(await c.post([LONG(500, 90), LONG(500, 91)]), 90);
+      assertRefused(await c.post(LONG(1001)), 'requests_per_minute', /at most 5 MCP requests a minute/);
+
+      const site = caller(port, '198.51.100.20', { 'x-trusted-client-key': PLACEHOLDER });
+      for (let i = 0; i < 7; i++) assertTooLong(await site.post(LONG(1001, 92)), 92);
+      assert.equal((await site.post(LONG(1000))).status, 200);
+    });
+  });
+
   test('an IPv6 caller is counted by its /64', async () => {
     await withServer({ CALLER_LIMITS: 'on', CALLER_LIMIT_PER_MINUTE: '1' }, async ({ port }) => {
       assert.equal((await caller(port, '2001:db8:1:2::1').post(LIST())).status, 200);

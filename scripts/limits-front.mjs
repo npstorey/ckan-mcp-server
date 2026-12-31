@@ -19,12 +19,20 @@
  * server's app gives it, because an Express app with no error handler of its own, as both
  * are, answers a parser's error the same way.
  *
+ * ONE REQUEST'S ARRAYS. A request whose arrays hold more than MAX_ARRAY_ITEMS items in
+ * total is answered 400 with a JSON-RPC error. This holds for a request that carries the
+ * trusted key too. From any other caller it counts as the messages it holds, like a
+ * request the server answers.
+ *
  * A refused request is answered here and never reaches the server. Nothing is logged.
  */
 import express from 'express';
 import {
   CallerLimiter,
+  MAX_ARRAY_ITEMS,
+  STATEMENT_URL,
   callerAddress,
+  holdsTooManyItems,
   isTrustedClient,
   limitSettings,
   messagesOf,
@@ -44,10 +52,19 @@ export function limitsFront(server, env = process.env) {
   const parse = express.json();
   const front = express();
 
+  /** Hand the request to the server, unless its arrays hold more items than one request may. */
+  const pass = (body, parseError, res, next) => {
+    if (parseError || !holdsTooManyItems(body)) return next(parseError);
+    const message = `This server reads at most ${MAX_ARRAY_ITEMS.toLocaleString('en-US')} array items in one request. Send fewer at once. Limits: ${STATEMENT_URL}`;
+    res.status(400).json({ jsonrpc: '2.0', error: { code: -32602, message, data: { limit: 'array_items', max: MAX_ARRAY_ITEMS } }, id: requestIdOf(body) });
+  };
+
   front.use('/mcp', (req, res, next) => {
-    if (req.method === 'OPTIONS' || isTrustedClient(req.headers, env)) return next();
+    if (req.method === 'OPTIONS') return next();
+    const trusted = isTrustedClient(req.headers, env);
     parse(req, res, (parseError) => {
       const body = parseError ? undefined : req.body;
+      if (trusted) return pass(body, parseError, res, next);
       const { refusal, release } = limiter.admit(callerAddress(req, env), workOf(req.method, body), settings);
       if (refusal) {
         const { limit, retryAfterSeconds, message } = refusal;
@@ -59,7 +76,7 @@ export function limitsFront(server, env = process.env) {
       res.once('close', release);
       // The caller can have left while its body was being read: 'close' has then been emitted already.
       if (res.destroyed) release();
-      next(parseError);
+      pass(body, parseError, res, next);
     });
   });
   front.use((req, res) => server(req, res));
