@@ -458,8 +458,9 @@ lock; on 2026-11-12 the second run was the last to change it), commit that lock,
 merge:
 
 1. the manifest is unchanged: `package.json` is byte-equal to the tag's;
-2. no development-only entry moved: every entry that changed or was added is a runtime entry, none was removed, and
-   every development entry is byte-equal to the tag's, compared as JSON;
+2. no development-only entry moved: every entry that changed, was added or was removed is a runtime entry; an entry was
+   removed only if no remaining entry asks for it; and every development entry is byte-equal to the tag's, compared as
+   JSON;
 3. the runtime audit's remainder (`npm audit --package-lock-only --omit=dev`) is read and recorded in this file.
 
 The same step applies when the lock is refreshed without a pin move.
