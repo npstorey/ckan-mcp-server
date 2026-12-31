@@ -10,9 +10,11 @@ import { readFileSync } from 'node:fs';
 import {
   CallerLimiter,
   DEFAULT_LIMITS,
+  MAX_ARRAY_ITEMS,
   STATEMENT_URL,
   TRUSTED_CLIENT_HEADER,
   callerAddress,
+  holdsTooManyItems,
   isTrustedClient,
   limitSettings,
   workOf,
@@ -26,6 +28,38 @@ function clock(start = 1_000_000) {
   let now = start;
   return { now: () => now, advance: (ms) => (now += ms) };
 }
+
+describe('holdsTooManyItems', () => {
+  const items = (n) => Array(n).fill('a');
+
+  test('admits exactly the most items, and not one more', () => {
+    assert.equal(MAX_ARRAY_ITEMS, 1000);
+    assert.equal(holdsTooManyItems({ params: { list: items(1000) } }), false);
+    assert.equal(holdsTooManyItems({ params: { list: items(1001) } }), true);
+  });
+
+  test('adds up every array of the body, nested ones and a batch included', () => {
+    assert.equal(holdsTooManyItems({ a: items(3), b: { c: items(3) } }, 6), false);
+    assert.equal(holdsTooManyItems({ a: items(3), b: { c: items(4) } }, 6), true);
+    // Two messages, and three items in each.
+    assert.equal(holdsTooManyItems([{ a: items(3) }, { a: items(3) }], 8), false);
+    assert.equal(holdsTooManyItems([{ a: items(3) }, { a: items(3) }], 7), true);
+    // Two inner arrays, and two items in each.
+    assert.equal(holdsTooManyItems([items(2), items(2)], 6), false);
+    assert.equal(holdsTooManyItems([items(2), items(2)], 5), true);
+  });
+
+  test('counts no object key, and takes a body that is not an object', () => {
+    const keys = Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`k${i}`, i]));
+    for (const body of [keys, {}, [], null, undefined, 'text', 7, true]) assert.equal(holdsTooManyItems(body), false);
+  });
+
+  test('reads a body of any depth', () => {
+    const depth = 50_000;
+    assert.equal(holdsTooManyItems(JSON.parse('['.repeat(depth) + ']'.repeat(depth))), true);
+    assert.equal(holdsTooManyItems(JSON.parse('{"a":'.repeat(depth) + '1' + '}'.repeat(depth))), false);
+  });
+});
 
 describe('limitSettings', () => {
   test('is off by default, with the published numbers', () => {
@@ -231,6 +265,7 @@ describe('the statement (HOSTED.md)', () => {
     assert.match(statement, row('of which `tools/call` a minute', String(DEFAULT_LIMITS.toolCallsPerMinute)));
     assert.match(statement, row('MCP requests a day', DEFAULT_LIMITS.perDay.toLocaleString('en-US')));
     assert.match(statement, row('Requests in flight at once', String(DEFAULT_LIMITS.inFlight)));
+    assert.ok(statement.includes(`at most ${MAX_ARRAY_ITEMS.toLocaleString('en-US')} items in total`));
   });
 
   test('is the file a refusal links, on the branch the service deploys', () => {

@@ -65,7 +65,7 @@ Nothing is written to disk, and a restart clears all of it.
 
 ## Limits for each caller
 
-**Status: switched on since 2026-12-25 (UTC).** The limits below apply to every request to `/mcp` that does not carry the key described below.
+**Status: switched on since 2026-12-25 (UTC).** The limits in the table below apply to every request to `/mcp` that does not carry the key described below.
 
 A caller is a network address, as the host's network edge reports it. An IPv6 address counts by its /64.
 
@@ -79,7 +79,8 @@ A caller is a network address, as the host's network edge reports it. An IPv6 ad
 - **Windows.** A minute starts at your first request in it. A day starts at your first request in it and lasts 24 hours.
 - **What counts as a request.** Each MCP message counts once, and each message in a batch counts. A request to `/mcp` with no message the server can read counts as one. A `POST` holds one in-flight place, whatever it carries, from when its body has arrived until its response ends or you disconnect.
 - **Over a limit.** The server answers HTTP `429` with a `Retry-After` header in seconds. The body is a JSON-RPC error (code `-32000`) whose message states the limit and links this page. A refused request is not counted.
-- **The key.** A request that carries the operator's key is outside these limits. The key is for the project's own demo site, [civicaitools.org](https://civicaitools.org).
+- **The key.** A request that carries the operator's key is outside the limits in the table. The key is for the project's own demo site, [civicaitools.org](https://civicaitools.org).
+- **Long lists.** The arrays in one request can hold at most 1,000 items in total, across all its messages. Past that, the server answers HTTP `400` with a JSON-RPC error (code `-32602`) that states this limit and links this page. This holds with the key too. Without the key, the refused request still counts toward the limits in the table.
 - **Your address.** It is held in memory only, to count your requests. It is dropped after the day it was counted in has ended, or at a restart, which clears every count.
 
 ## Sessions

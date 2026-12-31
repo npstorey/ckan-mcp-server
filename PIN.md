@@ -159,6 +159,12 @@ JSON-RPC error (`-32000`) that states the limit and links `HOSTED.md`. The rules
 those of `npstorey/socrata-mcp-server` (`src/utils/caller-limits.ts` at
 `5992e01fb25e684abbbfc42a3455a21e75933869`).
 
+**One request's arrays.** One rule is this fork's own: the arrays in one request hold at most 1,000 items in total, a
+batch's messages among them (`MAX_ARRAY_ITEMS` and `holdsTooManyItems` in `scripts/caller-limits.mjs`). Past that, the
+answer is HTTP `400` and a JSON-RPC error (`-32602`) that states the limit and links `HOSTED.md`, and the request does
+not reach the server. It holds for a request with the trusted key too, counts as a request like any other, and is on
+and off with `CALLER_LIMITS`. No variable changes the number; a change to it changes `HOSTED.md` too.
+
 **On since 2026-12-25 (UTC); off by default in the code.** Without `CALLER_LIMITS=on`, `scripts/start-hosted.mjs` does
 not load `scripts/limits-front.mjs`, and the server listens as it does on its own. On the service, the first three
 variables are set as listed and the last four are unset:
@@ -167,7 +173,7 @@ variables are set as listed and the last four are unset:
 |---|---|---|
 | `CALLER_LIMITS` | `on` switches the limits on; anything else, or unset, is off | Set last, once the website sends the key: before that its own requests would be limited. Unsetting it is the rollback for the limits alone. |
 | `CLIENT_ADDRESS_HEADER` | `cf-connecting-ip` | The header the host's edge sets with the caller's address. Unset, the address is the socket's, which on the host is a proxy's, so all callers would share one count. Set in the same step as `CALLER_LIMITS`. |
-| `TRUSTED_CLIENT_KEY` | secret; in the dashboard only | A request with this value in `x-trusted-client-key` is outside the limits. Unset, none is. The website's deployment holds the same value. |
+| `TRUSTED_CLIENT_KEY` | secret; in the dashboard only | A request with this value in `x-trusted-client-key` is outside the limits for each caller. Unset, none is. The website's deployment holds the same value. |
 | `CALLER_LIMIT_PER_MINUTE`, `CALLER_LIMIT_TOOL_CALLS_PER_MINUTE`, `CALLER_LIMIT_PER_DAY`, `CALLER_LIMIT_IN_FLIGHT` | unset | Each replaces one number. A number changed here changes `HOSTED.md` too. |
 
 They are read at the start, so a change applies at the next restart.
